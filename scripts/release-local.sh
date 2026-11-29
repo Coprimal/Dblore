@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Release Dblore from this Mac: build, notarize, sign the appcast, then tag,
-# publish the GitHub release and push appcast.xml (which triggers pages.yml).
+# publish the GitHub release and push appcast.xml (which triggers pages.yml), then update the
+# Homebrew cask in the tap Coprimal/homebrew-tap (scripts/publish-cask.sh).
 # Nothing is tagged or published unless the build and the signed appcast succeed.
 
 set -euo pipefail
@@ -196,6 +197,12 @@ gh auth status >/dev/null 2>&1 || fail "gh is not authenticated. Run: gh auth lo
 # Builds <= 0.10.1 read the feed from this mirror (see scripts/sync-feed-mirror.sh)
 [[ "$(gh api repos/dinhanhthi/dinhanhthi.github.io --jq .permissions.push 2>/dev/null)" == "true" ]] ||
   fail "cannot push to dinhanhthi/dinhanhthi.github.io (old-feed mirror)"
+# The last step (scripts/publish-cask.sh) commits to the Homebrew tap: check push rights before building
+TAP_REPO="${TAP_REPO:-Coprimal/homebrew-tap}"
+export TAP_REPO
+[[ "$(gh api "repos/$TAP_REPO" --jq .permissions.push 2>/dev/null)" == "true" ]] ||
+  fail "gh has no push rights on the Homebrew tap $TAP_REPO (set TAP_REPO, or use an account that can push)"
+[[ -x scripts/publish-cask.sh ]] || fail "scripts/publish-cask.sh is missing or not executable"
 [[ -x scripts/sync-feed-mirror.sh ]] || fail "scripts/sync-feed-mirror.sh is missing or not executable"
 
 # Repo checks
@@ -293,7 +300,12 @@ git push origin main ||
 scripts/sync-feed-mirror.sh appcast.xml ||
   fail "release $TAG and appcast are published but the old-feed mirror sync failed; rerun: scripts/sync-feed-mirror.sh appcast.xml"
 
+echo "==> Homebrew cask"
+GH_REPO="$REPO" scripts/publish-cask.sh "$VERSION" ||
+  fail "release $TAG and appcast are published but the Homebrew cask was not updated; rerun: GH_REPO=$REPO TAP_REPO=$TAP_REPO scripts/publish-cask.sh $VERSION"
+
 echo "==> Done"
 echo "release: $(gh release view "$TAG" --json url -q .url)"
 echo "feed:    https://dblore.coprimal.dev/appcast.xml"
 echo "mirror:  https://dinhanhthi.github.io/Dblore/appcast.xml"
+echo "brew:    brew install --cask coprimal/tap/dblore"

@@ -200,6 +200,8 @@ xcrun notarytool history --keychain-profile apple-notary >/dev/null 2>&1 \
   && echo "notary: apple-notary profile present" || echo "STOP: notary profile apple-notary missing"
 security find-generic-password -a sqlnotebook >/dev/null 2>&1 \
   && echo "sparkle: key present" || echo "STOP: Sparkle private key (account sqlnotebook) missing"
+[[ "$(gh api repos/Coprimal/homebrew-tap --jq .permissions.push 2>/dev/null)" == "true" ]] \
+  && echo "tap: push rights on Coprimal/homebrew-tap" || echo "STOP: no push rights on Coprimal/homebrew-tap (the Homebrew cask step)"
 ```
 
 `scripts/release-local.sh --dry-run` is not run here: it needs a clean tree, and the script re-runs every check itself in Step B7.
@@ -207,6 +209,7 @@ security find-generic-password -a sqlnotebook >/dev/null 2>&1 \
 - `private` visibility is a **STOP**: Sparkle and users cannot download release assets from a private repo.
 - Pages not `workflow` (or a 404: Pages not enabled) is a **STOP**: `pages.yml` cannot publish the feed.
 - A missing Developer ID certificate or Sparkle key is a **STOP**.
+- No push rights on `Coprimal/homebrew-tap` is a **STOP**: the script's last step commits the Homebrew cask there. Run `gh auth login` with an account that can push; never change the tap's access yourself.
 - A missing notary profile is a **STOP**. Show the user the one-time setup command with placeholders (never fill in real values, never run it yourself): `xcrun notarytool store-credentials apple-notary --key docs/AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER_ID>`.
 
 On any `STOP`, report it with a pointer to `docs/release-setup.md` and do not commit or release.
@@ -240,13 +243,14 @@ scripts/release-local.sh --expect-version <tag version>
 
 What it does, in order:
 
-1. Preflight, machine checks first (Xcode = `.xcode-version`, Developer ID identity, `apple-notary` profile or `NOTARY_KEY_*` env, Sparkle key, `gh auth`, push access to the old-feed mirror `dinhanhthi/dinhanhthi.github.io`, `scripts/sync-feed-mirror.sh` executable), then repo checks (on `main`, clean tree, `HEAD` == `origin/main`, `<tag>` absent locally and on origin, `MARKETING_VERSION` == `<tag version>`, non-empty `## <tag>` section in `CHANGELOG.md`).
+1. Preflight, machine checks first (Xcode = `.xcode-version`, Developer ID identity, `apple-notary` profile or `NOTARY_KEY_*` env, Sparkle key, `gh auth`, push access to the old-feed mirror `dinhanhthi/dinhanhthi.github.io`, `scripts/sync-feed-mirror.sh` executable, push rights on the Homebrew tap `Coprimal/homebrew-tap`, `scripts/publish-cask.sh` executable), then repo checks (on `main`, clean tree, `HEAD` == `origin/main`, `<tag>` absent locally and on origin, `MARKETING_VERSION` == `<tag version>`, non-empty `## <tag>` section in `CHANGELOG.md`).
 2. `scripts/build-release.sh --expect-version <tag version>`: archive, sign, notarize, staple; `dist/Dblore-<tag version>.dmg` + `.sha256`. Takes about 20 minutes.
 3. Re-checks that `HEAD` and the tree did not change, then generates and verifies the signed appcast in a temp dir with `generate_appcast` from `DerivedData/Dblore-*` only. Approve the Keychain prompt with "Always Allow".
 4. Only then creates the annotated tag `<tag>` on the release SHA and pushes it.
 5. `gh release create` with the DMG, the `.sha256` and the `CHANGELOG.md` section as notes.
 6. Commits `chore(release): appcast v<tag version>` and pushes `main`; that push triggers `pages.yml` (nothing is dispatched).
 7. `scripts/sync-feed-mirror.sh appcast.xml` copies the appcast to the old-feed mirror `dinhanhthi/dinhanhthi.github.io` (read by builds <= 0.10.1). The preflight already checked push access to it.
+8. `scripts/publish-cask.sh <tag version>` writes `Casks/dblore.rb` to the tap `Coprimal/homebrew-tap` (`brew install --cask coprimal/tap/dblore`) through the GitHub API, with the sha256 GitHub reports for the release DMG; it does nothing when the tap already has it. Nothing changes in this repo.
 
 In `--dry-run`, do not run the script: the B5 machine checks are the preflight.
 
@@ -255,6 +259,7 @@ On failure:
 - **Before the tag push** (preflight, build, notarization, appcast): nothing was published. Fix the cause; if source changes, commit, push and redo B5/B6 first; then rerun the script.
 - **The tag push itself failed**: check `git ls-remote --tags origin "refs/tags/<tag>"`. Empty means it was never pushed: remove the local tag with `git tag -d <tag>` and rerun. Non-empty means it is pushed: treat it as below.
 - **After the tag push** (`gh release create` or the appcast push): never move or delete the tag. Rerunning the script does not help (its preflight stops on the existing tag). Publish only what is missing, with the command the script printed or the recovery steps in `docs/release-setup.md`.
+- **Only the Homebrew cask failed** (the release and appcast are out): rerun `GH_REPO=Coprimal/Dblore scripts/publish-cask.sh <tag version>`. It is safe to rerun and needs no local file. Before the next release, check that `gh api repos/Coprimal/homebrew-tap/contents/Casks/dblore.rb --jq .content | base64 -D | grep -qF 'version "<tag version>"'` succeeds; if the cask is behind (a fetched file with another version, or a 404), run that command first. Any other `gh api` failure is a stop.
 
 Then go to Step B8.
 
@@ -313,6 +318,8 @@ printf '%s' "$feed" | grep -oE '<sparkle:version>[0-9]+</sparkle:version>' | gre
 
 No pull is needed: the script committed `appcast.xml` locally and pushed it.
 
+Then check the Homebrew cask: `gh api repos/Coprimal/homebrew-tap/contents/Casks/dblore.rb --jq .content | base64 -D | grep -qF 'version "<tag version>"'` must succeed. If it fails, run `GH_REPO=Coprimal/Dblore scripts/publish-cask.sh <tag version>` once and check again; still failing is a failure to report.
+
 ### Step B9: Report
 
 ```
@@ -321,6 +328,7 @@ Released:
 
   Release: <gh release view <tag> --json url -q .url>
   Appcast: live at https://dblore.coprimal.dev/appcast.xml (<tag version>, build <N>)
+  Homebrew: brew install --cask coprimal/tap/dblore (Coprimal/homebrew-tap, <tag version>)
   Feature catalog: <count> added, <count> promoted from Unreleased; published tag verified
   Docs: <files updated by B4c, or "no change">
 ```
@@ -339,6 +347,7 @@ Take the URL from `gh`, do not hardcode it.
 - Commit message: `chore(release): bump to <tag version>`, one line, no body, no AI attribution, never `--no-verify`. Commit on `main`; never create a branch.
 - Only `scripts/release-local.sh` creates and pushes the tag, after a successful build, notarization and signed appcast; never create it by hand.
 - Never print secrets: no `.p12` / `.p8` contents, no notary passwords, no keychain passwords, never the Sparkle private key or the contents of `docs/sparkle_private_key`.
+- **`scripts/publish-cask.sh` commits only to the tap `Coprimal/homebrew-tap`**, never to this repo.
 - **`scripts/release-local.sh` owns `appcast.xml`.** Never hand-edit it and never stage it in the release commit; the only exception is the recovery steps in `docs/release-setup.md`.
 - **Never claim a release shipped until Step B8 passed.** A pushed tag is not a release; a green run is not a verified artifact.
 - **If the release fails before tag creation**, no release tag exists. Fix the cause, commit and push if source changes, then rerun `release-local.sh` for the new SHA. Do not publish the failed build.

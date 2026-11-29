@@ -545,6 +545,12 @@ kbd {
   margin-top: var(--space-lg);
 }
 
+.hero-brew {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
 .hero-facts {
   display: flex;
   flex-wrap: wrap;

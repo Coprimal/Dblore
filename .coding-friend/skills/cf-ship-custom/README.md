@@ -59,7 +59,8 @@ the preflight only):
 1. Preflight, machine checks first: Xcode matches `.xcode-version`, the
    Developer ID certificate is in the keychain, the `apple-notary` notary
    profile (or `NOTARY_KEY_PATH` / `NOTARY_KEY_ID` / `NOTARY_ISSUER_ID` env)
-   works, the Sparkle key (account `sqlnotebook`) exists, `gh` is authenticated.
+   works, the Sparkle key (account `sqlnotebook`) exists, `gh` is authenticated
+   and can push to the Homebrew tap `Coprimal/homebrew-tap`.
 2. Then repo checks: on `main`, clean tree, `HEAD` == `origin/main`, the tag is
    absent locally and on origin, `MARKETING_VERSION` equals the version, and
    `CHANGELOG.md` has a non-empty `## v<tag version>` section (the release notes).
@@ -75,6 +76,9 @@ the preflight only):
    the changelog section as notes.
 8. Commits `chore(release): appcast v<tag version>` and pushes `main`; that
    push triggers `pages.yml` (nothing is dispatched).
+9. Writes the Homebrew cask `Casks/dblore.rb` to `Coprimal/homebrew-tap` with
+   `scripts/publish-cask.sh <tag version>` (`brew install --cask coprimal/tap/dblore`).
+   If only this step fails, rerun `GH_REPO=Coprimal/Dblore scripts/publish-cask.sh <tag version>`.
 
 A failure before step 6 publishes nothing. The feed keeps the latest 3 versions
 (the `generate_appcast` default) at <https://dblore.coprimal.dev/appcast.xml>.
@@ -198,7 +202,8 @@ BUMP_PBXPROJ=/tmp/copy.pbxproj bash .coding-friend/skills/cf-ship-custom/scripts
 | `scripts/bump-info.sh`          | Reads tags and commits, names the state, computes next file version + tag. Writes nothing. |
 | `scripts/bump.sh`               | Writes the version and build number into the Xcode project and verifies them.        |
 | `scripts/build-release.sh`      | (repo root) Archive, sign, DMG, notarize, staple. Called by `release-local.sh`.      |
-| `scripts/release-local.sh`      | (repo root) The release on this Mac: preflight, build, signed appcast, then tag, GitHub release, appcast push. |
+| `scripts/release-local.sh`      | (repo root) The release on this Mac: preflight, build, signed appcast, then tag, GitHub release, appcast push, Homebrew cask. |
+| `scripts/publish-cask.sh`       | (repo root) Writes the Homebrew cask to `Coprimal/homebrew-tap`. Called by `release-local.sh`; safe to rerun. |
 | `.github/workflows/ci.yml`      | Unit tests on pull requests (and by hand). Not part of the release.                  |
 | `.github/workflows/pages.yml`   | Publishes `website/` and `appcast.xml` to GitHub Pages (triggered by the appcast push). The site header reads the version from the published `appcast.xml`. |
 | `appcast.xml`                   | (repo root) Sparkle feed. Owned by `release-local.sh`; never edit by hand.           |

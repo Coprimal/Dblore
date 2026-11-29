@@ -48,6 +48,8 @@ Which features ship as plugins is decided in [CONTRIBUTING](CONTRIBUTING.md#plug
 - **Download the app:** get the latest signed &amp; notarized DMG from the
   [Releases page](https://github.com/Coprimal/Dblore/releases/latest), open it and
   drag Dblore to Applications. It updates itself (**Dblore > Check for Updates…**).
+- **Or with [Homebrew](https://brew.sh):** `brew install --cask coprimal/tap/dblore`. It also
+  links the `dblore` command-line tool.
 - **Or build from source:** see below.
 
 ## Requirements

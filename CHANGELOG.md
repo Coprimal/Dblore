@@ -2,6 +2,12 @@
 
 All notable user-visible changes to Dblore, newest first. Each release is a section headed `## vX.Y.Z (YYYY-MM-DD)` with `### Security`, `### Added`, `### Improved`, `### Fixed` and `### Upgrade notes` subsections (empty ones omitted); every entry ends with links to its commits. Sections are written by `/cf-ship`, and the release workflow publishes the matching section as the GitHub Release notes.
 
+## v0.10.4 (2026-12-05)
+
+### Added
+
+- **Install with Homebrew.** `brew install --cask coprimal/tap/dblore` installs Dblore from the Coprimal tap and links the `dblore` command-line tool. [#2d945c98](https://github.com/Coprimal/Dblore/commit/2d945c98)
+
 ## v0.10.3 (2026-11-18)
 
 ### Improved

@@ -201,6 +201,7 @@ BUMP_PBXPROJ=/tmp/copy.pbxproj bash .coding-friend/skills/cf-ship-custom/scripts
 | `SKILL.md`                      | The contract the model follows (loaded by coding-friend's `load-custom-guide.sh`).   |
 | `scripts/bump-info.sh`          | Reads tags and commits, names the state, computes next file version + tag. Writes nothing. |
 | `scripts/bump.sh`               | Writes the version and build number into the Xcode project and verifies them.        |
+| `scripts/clean-local.sh`        | After a verified release: deletes the older DMGs in `dist/` and stale `Dblore-*` DerivedData. Refuses until the release and appcast are published. |
 | `scripts/build-release.sh`      | (repo root) Archive, sign, DMG, notarize, staple. Called by `release-local.sh`.      |
 | `scripts/release-local.sh`      | (repo root) The release on this Mac: preflight, build, signed appcast, then tag, GitHub release, appcast push, Homebrew cask. |
 | `scripts/publish-cask.sh`       | (repo root) Writes the Homebrew cask to `Coprimal/homebrew-tap`. Called by `release-local.sh`; safe to rerun. |

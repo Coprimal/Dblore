@@ -320,6 +320,12 @@ No pull is needed: the script committed `appcast.xml` locally and pushed it.
 
 Then check the Homebrew cask: `gh api repos/Coprimal/homebrew-tap/contents/Casks/dblore.rb --jq .content | base64 -D | grep -qF 'version "<tag version>"'` must succeed. If it fails, run `GH_REPO=Coprimal/Dblore scripts/publish-cask.sh <tag version>` once and check again; still failing is a failure to report.
 
+Last, only once every check above passed, delete this Mac's orphan builds so old versions don't pile up (the script refuses while the release or the appcast item is not published). It deletes the DMGs and `.sha256` files in `dist/` other than `Dblore-<tag version>.dmg`, and `Dblore-*` DerivedData folders whose source no longer exists. It keeps `dist/deps`, `dist/plugins`, `dist/archive`, `dist/export` and the main checkout's DerivedData. Report what it printed.
+
+```bash
+bash .coding-friend/skills/cf-ship-custom/scripts/clean-local.sh <tag version>
+```
+
 ### Step B9: Report
 
 ```
@@ -331,6 +337,7 @@ Released:
   Homebrew: brew install --cask coprimal/tap/dblore (Coprimal/homebrew-tap, <tag version>)
   Feature catalog: <count> added, <count> promoted from Unreleased; published tag verified
   Docs: <files updated by B4c, or "no change">
+  This Mac: orphan builds deleted, dist <before> MB -> <after> MB
 ```
 
 Take the URL from `gh`, do not hardcode it.

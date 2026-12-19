@@ -12,7 +12,8 @@ runs:
           have="$(DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version 2>/dev/null | awk 'NR==1{print $2}')"
           if [[ "$have" == "$want" ]]; then
             echo "Selecting $xcode (Xcode $have)"
-            sudo xcode-select -s "$xcode/Contents/Developer"
+            # A runner whose active Xcode is already the wanted one needs no sudo (the self-hosted Mac has none without a password).
+            [[ "$(xcode-select -p)" == "$xcode/Contents/Developer" ]] || sudo xcode-select -s "$xcode/Contents/Developer"
             xcodebuild -version
             exit 0
           fi
